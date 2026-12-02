@@ -76,7 +76,7 @@ class StudentExcelLearningController extends Controller
             1=>'Spreadsheets aur data calculations ke liye',2=>'Ribbon',3=>'Column letter aur row number ka intersection',
             4=>'File > Save As',5=>'Rename',6=>'Fill Handle',7=>'Row ya column heading',8=>'Number Format',9=>'Wrap Text',
             10=>'=',11=>'A1+B1',12=>'Dollar sign ($)',13=>'SUM',14=>'COUNT',15=>'Obtained/Total*100',
-            16=>'IF',17=>'AND',18=>'IFERROR',19=>'VLOOKUP',20=>'Horizontal row mein search',
+            16=>'IF',17=>'Jab tamam conditions true hon',18=>'IFERROR',19=>'VLOOKUP',20=>'Horizontal row mein search',
             21=>'XLOOKUP',22=>'Data tab',23=>'Filter',24=>'Data Validation',25=>'Format as Table',
             26=>'Conditional Formatting',27=>'Duplicate values',28=>'Data ko visual form mein dikhana',
             29=>'Legend',30=>'Data ko ek nazar mein summarize karna',31=>'Data summarize karna',32=>'PivotTable Fields',
@@ -151,7 +151,13 @@ class StudentExcelLearningController extends Controller
         $state=$this->state($request,$data['courseId']);
         abort_unless($lesson>=1 && $lesson<=36,404,'Excel lesson not found.');
         abort_unless($this->lessonUnlocked($state,$lesson),403,'Complete the previous Excel lesson or chapter test first.');
-        $passed=($this->lessonAnswers()[$lesson]??null)===$data['answer'];
+        $expectedAnswer = $this->lessonAnswers()[$lesson] ?? null;
+        // Lesson 17 is displayed to students as a full explanation, while older
+        // backend data used the short label "AND". Accept both during transition.
+        $acceptedAnswers = $lesson === 17
+            ? [$expectedAnswer, 'AND']
+            : [$expectedAnswer];
+        $passed = in_array($data['answer'], $acceptedAnswers, true);
         $passedLessons=$this->arr($state->excel_passed_lessons);
         if($passed && !in_array($lesson,$passedLessons,true)) $passedLessons[]=$lesson;
         if($passed) DB::table('student_learning_states')->where('id',$state->id)->update(['excel_passed_lessons'=>json_encode($passedLessons),'updated_at'=>now()]);
