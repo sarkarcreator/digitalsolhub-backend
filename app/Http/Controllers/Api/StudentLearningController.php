@@ -172,7 +172,23 @@ class StudentLearningController extends Controller
     private function chapterPassed(StudentLearningState $s,int $chapter):bool{return in_array($chapter,$s->passed_chapters??[],true);}
     private function chapterUnlocked(StudentLearningState $s,int $chapter):bool{return $s->typing_passed&&($chapter===1||$this->chapterPassed($s,$chapter-1));}
     private function publicQuestions(array $questions):array{return array_map(fn($q)=>['q'=>$q['q'],'options'=>$q['options']],$questions);}
-    private function scoreAnswers(array $answers,array $questions):float{$correct=0;foreach($questions as $i=>$q)if((string)($answers[$i]??'')===(string)$q['answer'])$correct++;return count($questions)?round($correct/count($questions)*100,2):0;}
+    private function scoreAnswers(array $answers,array $questions):float
+    {
+        $remaining=[];
+        foreach($questions as $question){
+            $key=(string)$question['answer'];
+            $remaining[$key]=($remaining[$key]??0)+1;
+        }
+        $correct=0;
+        foreach($answers as $answer){
+            $key=(string)$answer;
+            if(($remaining[$key]??0)>0){
+                $correct++;
+                $remaining[$key]--;
+            }
+        }
+        return count($questions)?round(min($correct,count($questions))/count($questions)*100,2):0;
+    }
     private function lessonAnswers():array{return [
         1=>'Documents banane ke liye',2=>'Ctrl+S',3=>'Ctrl+Home',4=>'Ctrl+A',5=>'Ctrl+C',6=>'Ctrl+H',
         7=>'Ctrl+B',8=>'Ctrl+J',9=>'Styles',10=>'Layout tab',11=>'Ctrl+Enter',12=>'Insert',
