@@ -108,9 +108,22 @@ class StudentExcelLearningController extends Controller
 
     private function score(array $answers, array $questions): float
     {
+        $remaining = [];
+        foreach ($questions as $question) {
+            $key = (string) $question['answer'];
+            $remaining[$key] = ($remaining[$key] ?? 0) + 1;
+        }
+
         $correct = 0;
-        foreach ($questions as $i => $q) if ((string) ($answers[$i] ?? '') === $q['answer']) $correct++;
-        return count($questions) ? round($correct / count($questions) * 100, 2) : 0;
+        foreach ($answers as $answer) {
+            $key = (string) $answer;
+            if (($remaining[$key] ?? 0) > 0) {
+                $correct++;
+                $remaining[$key]--;
+            }
+        }
+
+        return count($questions) ? round(min($correct, count($questions)) / count($questions) * 100, 2) : 0;
     }
 
     private function attempt(Request $request, string $courseId, string $stage, ?int $chapter, float $score, bool $passed, array $answers): void
@@ -151,7 +164,11 @@ class StudentExcelLearningController extends Controller
         $state=$this->state($request,$data['courseId']);
         abort_unless($lesson>=1 && $lesson<=36,404,'Excel lesson not found.');
         abort_unless($this->lessonUnlocked($state,$lesson),403,'Complete the previous Excel lesson or chapter test first.');
-        $passed=($this->lessonAnswers()[$lesson]??null)===$data['answer'];
+        $expectedAnswer = $this->lessonAnswers()[$lesson] ?? null;
+        $acceptedAnswers = $lesson === 17
+            ? ['Jab tamam conditions true hon', 'AND']
+            : [$expectedAnswer];
+        $passed = in_array($data['answer'], $acceptedAnswers, true);
         $passedLessons=$this->arr($state->excel_passed_lessons);
         if($passed && !in_array($lesson,$passedLessons,true)) $passedLessons[]=$lesson;
         if($passed) DB::table('student_learning_states')->where('id',$state->id)->update(['excel_passed_lessons'=>json_encode($passedLessons),'updated_at'=>now()]);
